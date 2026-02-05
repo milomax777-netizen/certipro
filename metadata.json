@@ -1,0 +1,7 @@
+{
+  "name": "Copy of CertiPro - Advanced Certificate Management System",
+  "description": "A professional certificate management platform featuring dynamic PDF generation, QR-code verification, dual-role access control, and comprehensive analytics.",
+  "requestFramePermissions": [
+    "camera"
+  ]
+}
