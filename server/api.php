@@ -2,10 +2,23 @@
 require_once 'config.php';
 header("Content-Type: application/json");
 
+// Error reporting for debugging (disable in production if needed)
+error_reporting(E_ALL);
+ini_set('display_errors', 0);
+
 $method = $_SERVER['REQUEST_METHOD'];
 $action = $_GET['action'] ?? '';
 
-// Sync Data: GET ALL
+function response($success, $data = null, $error = null) {
+    echo json_encode([
+        'success' => $success,
+        'data' => $data,
+        'error' => $error
+    ]);
+    exit;
+}
+
+// GET: Ma'lumotlarni yuklash
 if ($method === 'GET' && $action === 'sync') {
     try {
         $courses = $pdo->query("SELECT * FROM courses ORDER BY created_at DESC")->fetchAll();
@@ -13,36 +26,24 @@ if ($method === 'GET' && $action === 'sync') {
         $certificates = $pdo->query("SELECT * FROM certificates ORDER BY created_at DESC")->fetchAll();
         $settings_raw = $pdo->query("SELECT * FROM settings WHERE setting_key = 'org_info'")->fetch();
         
-        echo json_encode([
-            'success' => true,
+        response(true, [
             'courses' => $courses,
             'participants' => $participants,
             'certificates' => $certificates,
             'settings' => $settings_raw ? json_decode($settings_raw['setting_value']) : null
         ]);
     } catch (Exception $e) {
-        echo json_encode(['success' => false, 'error' => $e->getMessage()]);
+        response(false, null, $e->getMessage());
     }
-    exit;
 }
 
-// Single Certificate Fetch (for verification)
-if ($method === 'GET' && $action === 'get_certificate') {
-    $id = $_GET['id'] ?? '';
-    try {
-        $stmt = $pdo->prepare("SELECT * FROM certificates WHERE id = ? OR uniqueHash = ?");
-        $stmt->execute([$id, $id]);
-        $cert = $stmt->fetch();
-        echo json_encode(['success' => true, 'certificate' => $cert]);
-    } catch (Exception $e) {
-        echo json_encode(['success' => false, 'error' => $e->getMessage()]);
-    }
-    exit;
-}
-
-// Save/Delete Operations: POST
+// POST: Ma'lumotlarni saqlash yoki o'chirish
 if ($method === 'POST') {
     $data = json_decode(file_get_contents("php://input"), true);
+    
+    if (!$data && $action !== 'delete_certificate' && $action !== 'delete_course') {
+        response(false, null, "No data provided or invalid JSON");
+    }
 
     try {
         switch ($action) {
@@ -85,11 +86,15 @@ if ($method === 'POST') {
                 $stmt = $pdo->prepare("DELETE FROM courses WHERE id = ?");
                 $stmt->execute([$id]);
                 break;
+            
+            default:
+                throw new Exception("Noma'lum amal: " . $action);
         }
-        echo json_encode(['success' => true]);
+        response(true, "Muvaffaqiyatli bajarildi");
     } catch (Exception $e) {
-        echo json_encode(['success' => false, 'error' => $e->getMessage()]);
+        response(false, null, $e->getMessage());
     }
-    exit;
 }
+
+response(false, null, "Noto'g'ri so'rov");
 ?>

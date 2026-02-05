@@ -1,7 +1,6 @@
-
 import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { Search, ShieldCheck, Award, CheckCircle, AlertCircle, ArrowRight, Building2, ExternalLink, LayoutDashboard } from 'lucide-react';
+import { Search, ShieldCheck, Award, CheckCircle, AlertCircle, ArrowRight, Building2, ExternalLink, LayoutDashboard, Database, Wifi, WifiOff } from 'lucide-react';
 import { db } from '../store';
 
 const Home: React.FC = () => {
@@ -10,6 +9,7 @@ const Home: React.FC = () => {
   const [number, setNumber] = useState('');
   const [error, setError] = useState('');
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [serverStatus, setServerStatus] = useState<'checking' | 'online' | 'offline'>('checking');
 
   useEffect(() => {
     const auth = sessionStorage.getItem('certipro_auth');
@@ -19,6 +19,25 @@ const Home: React.FC = () => {
         setIsLoggedIn(true);
       }
     }
+
+    // Server bilan aloqani tekshirish
+    const checkConnection = async () => {
+      try {
+        const syncResult = await db.sync();
+        if (syncResult && syncResult.success) {
+          setServerStatus('online');
+        } else {
+          setServerStatus('offline');
+        }
+      } catch (err) {
+        setServerStatus('offline');
+      }
+    };
+
+    checkConnection();
+    // Har 30 soniyada aloqani qayta tekshirib turish
+    const interval = setInterval(checkConnection, 30000);
+    return () => clearInterval(interval);
   }, []);
 
   const handleVerify = (e: React.FormEvent) => {
@@ -49,11 +68,31 @@ const Home: React.FC = () => {
       {/* Navigation */}
       <nav className="fixed top-0 inset-x-0 z-50 bg-white/80 backdrop-blur-md border-b border-slate-100">
         <div className="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between">
-          <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 bg-blue-600 rounded-xl flex items-center justify-center text-white shadow-lg shadow-blue-500/20 rotate-3">
-              <Award size={24} />
+          <div className="flex items-center space-x-6">
+            <div className="flex items-center space-x-3">
+              <div className="w-10 h-10 bg-blue-600 rounded-xl flex items-center justify-center text-white shadow-lg shadow-blue-500/20 rotate-3">
+                <Award size={24} />
+              </div>
+              <span className="text-xl font-black text-slate-900 tracking-tight">CertiPro</span>
             </div>
-            <span className="text-xl font-black text-slate-900 tracking-tight">CertiPro</span>
+            
+            {/* Nav Status Indicator */}
+            <div className={`hidden md:flex items-center space-x-2 px-3 py-1.5 rounded-full border ${
+              serverStatus === 'online' ? 'bg-emerald-50 border-emerald-100 text-emerald-600' : 
+              serverStatus === 'offline' ? 'bg-red-50 border-red-100 text-red-600' : 
+              'bg-slate-50 border-slate-100 text-slate-400'
+            }`}>
+              <div className={`w-2 h-2 rounded-full animate-pulse ${
+                serverStatus === 'online' ? 'bg-emerald-500' : 
+                serverStatus === 'offline' ? 'bg-red-500' : 
+                'bg-slate-400'
+              }`} />
+              <span className="text-[10px] font-black uppercase tracking-widest">
+                {serverStatus === 'online' ? 'Baza bilan aloqa bor' : 
+                 serverStatus === 'offline' ? 'Baza bilan aloqa uzildi' : 
+                 'Aloqa tekshirilmoqda...'}
+              </span>
+            </div>
           </div>
           
           {isLoggedIn ? (
@@ -177,13 +216,28 @@ const Home: React.FC = () => {
                 <div className="pt-8 border-t border-slate-100 grid grid-cols-2 gap-8">
                   <div className="space-y-1">
                     <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Ma'lumotlar bazasi</p>
-                    <p className="text-sm font-black text-slate-900">Markaziy Reyestr</p>
+                    <div className="flex items-center space-x-2">
+                       <Database size={14} className="text-slate-400" />
+                       <p className="text-sm font-black text-slate-900">AIXAN.UZ SECURE DB</p>
+                    </div>
                   </div>
                   <div className="space-y-1">
                     <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Tizim holati</p>
                     <div className="flex items-center space-x-2">
-                       <div className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse" />
-                       <p className="text-sm font-black text-slate-900">Onlayn</p>
+                       <div className={`w-2 h-2 rounded-full animate-pulse ${
+                         serverStatus === 'online' ? 'bg-emerald-500' : 
+                         serverStatus === 'offline' ? 'bg-red-500' : 
+                         'bg-slate-300'
+                       }`} />
+                       <p className={`text-sm font-black ${
+                         serverStatus === 'online' ? 'text-emerald-600' : 
+                         serverStatus === 'offline' ? 'text-red-600' : 
+                         'text-slate-400'
+                       }`}>
+                         {serverStatus === 'online' ? 'Onlayn (Aloqa bor)' : 
+                          serverStatus === 'offline' ? 'Oflayn (Aloqa uzilgan)' : 
+                          'Tekshirilmoqda...'}
+                       </p>
                     </div>
                   </div>
                 </div>

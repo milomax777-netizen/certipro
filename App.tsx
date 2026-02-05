@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { HashRouter, Routes, Route, Navigate, Link, useLocation } from 'react-router-dom';
 import { LayoutDashboard, Award, BookOpen, Settings, Users, LogOut, ShieldCheck, Menu, X, PlusCircle, Search, Palette, Globe } from 'lucide-react';
@@ -23,10 +22,14 @@ const App: React.FC = () => {
   });
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [isSynced, setIsSynced] = useState(false);
 
   useEffect(() => {
-    // Initial sync from server
-    db.sync();
+    const initialSync = async () => {
+      await db.sync();
+      setIsSynced(true);
+    };
+    initialSync();
     sessionStorage.setItem('certipro_auth', JSON.stringify(auth));
   }, [auth]);
 
@@ -35,6 +38,15 @@ const App: React.FC = () => {
     sessionStorage.removeItem('certipro_auth');
     window.location.hash = '#/';
   };
+
+  if (!isSynced) {
+    return (
+      <div className="h-screen bg-slate-900 flex flex-col items-center justify-center p-6 text-center">
+        <div className="w-12 h-12 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mb-4" />
+        <p className="text-blue-400 font-black uppercase tracking-widest text-[10px]">Server bilan bog'lanilmoqda...</p>
+      </div>
+    );
+  }
 
   const SidebarItem = ({ to, icon: Icon, label, roles }: { to: string, icon: any, label: string, roles?: UserRole[] }) => {
     const location = useLocation();

@@ -2,7 +2,8 @@ import { Course, Participant, Certificate, OrgSettings, User } from './types';
 
 const API_URL = 'https://aixan.uz/server/api.php';
 
-// Memory cache for the current session to keep UI responsive
+// Faqatgina dastur ishlab turgan vaqtda (RAMda) ma'lumotlarni saqlaymiz.
+// Brauzer yangilanganda ma'lumotlar serverdan qayta yuklanadi.
 let memoryCache = {
   courses: [] as Course[],
   participants: [] as Participant[],
@@ -11,37 +12,30 @@ let memoryCache = {
 };
 
 export const db = {
+  // Barcha ma'lumotlarni serverdan yuklab olish
   sync: async () => {
     try {
       const res = await fetch(`${API_URL}?action=sync`);
-      const data = await res.json();
-      if (data && data.success) {
-        memoryCache.courses = data.courses || [];
-        memoryCache.participants = data.participants || [];
-        memoryCache.certificates = data.certificates || [];
-        memoryCache.settings = data.settings || null;
-        
-        // Use sessionStorage instead of localStorage so data clears when browser closes
-        sessionStorage.setItem('certipro_cache', JSON.stringify(memoryCache));
+      const result = await res.json();
+      if (result && result.success) {
+        memoryCache.courses = result.data.courses || [];
+        memoryCache.participants = result.data.participants || [];
+        memoryCache.certificates = result.data.certificates || [];
+        memoryCache.settings = result.data.settings || null;
       }
-      return data;
+      return result;
     } catch (e) {
-      console.error("Sync error", e);
-      // Try to load from session if offline
-      const saved = sessionStorage.getItem('certipro_cache');
-      if (saved) memoryCache = JSON.parse(saved);
-      return null;
+      console.error("Sync xatosi:", e);
+      return { success: false, error: e };
     }
   },
 
-  getCourses: (): Course[] => memoryCache.courses.length ? memoryCache.courses : JSON.parse(sessionStorage.getItem('certipro_cache') || '{"courses":[]}').courses,
-  getCertificates: (): Certificate[] => memoryCache.certificates.length ? memoryCache.certificates : JSON.parse(sessionStorage.getItem('certipro_cache') || '{"certificates":[]}').certificates,
-  getParticipants: (): Participant[] => memoryCache.participants.length ? memoryCache.participants : JSON.parse(sessionStorage.getItem('certipro_cache') || '{"participants":[]}').participants,
+  getCourses: (): Course[] => memoryCache.courses,
+  getCertificates: (): Certificate[] => memoryCache.certificates,
+  getParticipants: (): Participant[] => memoryCache.participants,
   
   getSettings: (): OrgSettings => {
-    if (memoryCache.settings) return memoryCache.settings;
-    const saved = sessionStorage.getItem('certipro_cache');
-    return saved ? JSON.parse(saved).settings || DEFAULT_SETTINGS : DEFAULT_SETTINGS;
+    return memoryCache.settings || DEFAULT_SETTINGS;
   },
 
   getUsers: (): User[] => [
@@ -52,49 +46,63 @@ export const db = {
   deleteCertificate: async (id: string) => {
     await fetch(`${API_URL}?action=delete_certificate`, { 
       method: 'POST', 
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id }) 
     });
-    await db.sync(); // Refetch from server
+    await db.sync(); // O'chirilgandan keyin bazani qayta o'qiymiz
   },
 
   saveCertificate: async (cert: Certificate) => {
-    await fetch(`${API_URL}?action=save_certificate`, { 
+    const res = await fetch(`${API_URL}?action=save_certificate`, { 
       method: 'POST', 
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(cert) 
     });
-    await db.sync();
+    const result = await res.json();
+    if (result.success) await db.sync();
+    return result;
   },
 
   saveParticipant: async (participant: Participant) => {
-    await fetch(`${API_URL}?action=save_participant`, { 
+    const res = await fetch(`${API_URL}?action=save_participant`, { 
       method: 'POST', 
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(participant) 
     });
-    await db.sync();
+    const result = await res.json();
+    if (result.success) await db.sync();
+    return result;
   },
 
   saveCourse: async (course: Course) => {
-    await fetch(`${API_URL}?action=save_course`, { 
+    const res = await fetch(`${API_URL}?action=save_course`, { 
       method: 'POST', 
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(course) 
     });
-    await db.sync();
+    const result = await res.json();
+    if (result.success) await db.sync();
+    return result;
   },
 
   deleteCourse: async (id: string) => {
     await fetch(`${API_URL}?action=delete_course`, { 
       method: 'POST', 
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id }) 
     });
     await db.sync();
   },
 
   saveSettings: async (settings: OrgSettings) => {
-    await fetch(`${API_URL}?action=save_settings`, { 
+    const res = await fetch(`${API_URL}?action=save_settings`, { 
       method: 'POST', 
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(settings) 
     });
-    await db.sync();
+    const result = await res.json();
+    if (result.success) await db.sync();
+    return result;
   },
   
   getNextSerialNumber: (): string => {
