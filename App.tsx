@@ -25,22 +25,21 @@ const App: React.FC = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   useEffect(() => {
+    // Initial sync from server
+    db.sync();
     sessionStorage.setItem('certipro_auth', JSON.stringify(auth));
   }, [auth]);
 
   const handleLogout = () => {
     setAuth({ user: null, isAuthenticated: false });
     sessionStorage.removeItem('certipro_auth');
-    // Force navigation to home page for HashRouter
     window.location.hash = '#/';
   };
 
   const SidebarItem = ({ to, icon: Icon, label, roles }: { to: string, icon: any, label: string, roles?: UserRole[] }) => {
     const location = useLocation();
     const isActive = location.pathname === to;
-    
     if (roles && auth.user && !roles.includes(auth.user.role)) return null;
-
     return (
       <Link
         to={to}
@@ -60,11 +59,8 @@ const App: React.FC = () => {
   return (
     <HashRouter>
       <Routes>
-        {/* Public Routes - Always Accessible */}
         <Route path="/" element={<Home />} />
         <Route path="/verify/:id" element={<VerifyCertificate />} />
-        
-        {/* Login Route - Redirect to dashboard if already authenticated */}
         <Route 
           path="/login" 
           element={
@@ -73,86 +69,56 @@ const App: React.FC = () => {
             <Login onLogin={(user) => setAuth({ user, isAuthenticated: true })} />
           } 
         />
-
-        {/* Protected Dashboard Layout */}
         <Route
           path="/*"
           element={
             auth.isAuthenticated ? (
               <div className="flex min-h-screen bg-slate-900 overflow-hidden">
-                {/* Mobile Backdrop */}
                 {sidebarOpen && (
-                  <div 
-                    className="fixed inset-0 bg-black/50 z-40 lg:hidden"
-                    onClick={() => setSidebarOpen(false)}
-                  />
+                  <div className="fixed inset-0 bg-black/50 z-40 lg:hidden" onClick={() => setSidebarOpen(false)} />
                 )}
-
-                {/* Sidebar */}
-                <aside className={`
-                  fixed inset-y-0 left-0 z-50 w-64 bg-slate-900 border-r border-slate-800 transition-transform duration-300 transform
-                  ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}
-                  lg:translate-x-0 lg:static lg:inset-0
-                `}>
+                <aside className={`fixed inset-y-0 left-0 z-50 w-64 bg-slate-900 border-r border-slate-800 transition-transform duration-300 transform ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'} lg:translate-x-0 lg:static lg:inset-0`}>
                   <div className="h-full flex flex-col">
                     <div className="p-6">
                       <div className="flex items-center space-x-3 text-white mb-8">
-                        <div className="p-2 bg-blue-600 rounded-lg">
-                          <Award size={24} />
-                        </div>
+                        <div className="p-2 bg-blue-600 rounded-lg"><Award size={24} /></div>
                         <span className="text-xl font-bold tracking-tight">CertiPro</span>
                       </div>
-
                       <nav className="space-y-2">
                         <SidebarItem to="/dashboard" icon={LayoutDashboard} label="Dashboard" />
                         <SidebarItem to="/certificates" icon={Award} label="Certificates" />
                         <SidebarItem to="/courses" icon={BookOpen} label="Courses" roles={['SUPER_ADMIN']} />
                         <SidebarItem to="/settings/template" icon={Palette} label="Visual Editor" roles={['SUPER_ADMIN']} />
                         <SidebarItem to="/settings" icon={Settings} label="General Settings" roles={['SUPER_ADMIN']} />
-                        
                         <div className="pt-4 mt-4 border-t border-slate-800">
-                          <Link
-                            to="/"
-                            className="flex items-center space-x-3 px-4 py-3 rounded-lg text-slate-400 hover:bg-slate-800 hover:text-white transition-all"
-                          >
+                          <Link to="/" className="flex items-center space-x-3 px-4 py-3 rounded-lg text-slate-400 hover:bg-slate-800 hover:text-white transition-all">
                             <Globe size={20} />
                             <span className="font-medium">Bosh sahifaga o'tish</span>
                           </Link>
                         </div>
                       </nav>
                     </div>
-
                     <div className="mt-auto p-6 border-t border-slate-800">
                       <div className="flex items-center space-x-3 mb-6 px-2">
-                        <div className="w-10 h-10 rounded-full bg-slate-700 flex items-center justify-center text-white font-bold">
-                          {auth.user?.name.charAt(0)}
-                        </div>
+                        <div className="w-10 h-10 rounded-full bg-slate-700 flex items-center justify-center text-white font-bold">{auth.user?.name.charAt(0)}</div>
                         <div className="overflow-hidden">
                           <p className="text-sm font-semibold text-white truncate">{auth.user?.name}</p>
                           <p className="text-xs text-slate-400 capitalize">{auth.user?.role.toLowerCase().replace('_', ' ')}</p>
                         </div>
                       </div>
-                      <button 
-                        onClick={handleLogout}
-                        className="w-full flex items-center space-x-3 px-4 py-3 rounded-lg text-red-400 hover:bg-red-500/10 transition-colors"
-                      >
+                      <button onClick={handleLogout} className="w-full flex items-center space-x-3 px-4 py-3 rounded-lg text-red-400 hover:bg-red-500/10 transition-colors">
                         <LogOut size={20} />
                         <span className="font-medium">Sign Out</span>
                       </button>
                     </div>
                   </div>
                 </aside>
-
-                {/* Main Content Area */}
                 <main className="flex-1 overflow-y-auto bg-slate-50 relative">
                   <header className="lg:hidden sticky top-0 bg-white border-b border-slate-200 px-4 py-3 flex items-center justify-between z-30">
-                    <button onClick={() => setSidebarOpen(true)} className="p-2 text-slate-600">
-                      <Menu size={24} />
-                    </button>
+                    <button onClick={() => setSidebarOpen(true)} className="p-2 text-slate-600"><Menu size={24} /></button>
                     <span className="font-bold text-slate-800">CertiPro</span>
                     <div className="w-8" />
                   </header>
-
                   <div className="p-4 lg:p-8 max-w-7xl mx-auto">
                     <Routes>
                       <Route path="/dashboard" element={<Dashboard role={auth.user?.role!} />} />
